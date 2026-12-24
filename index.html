@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="unionOS" />
+  <meta name="theme-color" content="#004D40" />
+  <link rel="manifest" href="manifest.json" />
+  <title>unionOS PWA</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #os { position: fixed; inset: 0; display: flex; flex-direction: column; background: #00796B; color: #fff; }
+    #status { height: calc(28px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 14px 0; background: #004D40; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; z-index: 20; }
+    #screen { flex: 1; position: relative; overflow: hidden; }
+    #nav { height: calc(48px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #0A0A0A; display: flex; align-items: center; justify-content: space-around; z-index: 20; }
+    #nav button { flex: 1; height: 100%; background: none; border: none; color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; }
+    .view { position: absolute; inset: 0; display: none; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .view.active { display: flex; }
+    .card { background: #fff; color: #212121; border-radius: 10px; padding: 12px; margin: 8px 14px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 10px; padding: 18px 16px; }
+    .app-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+    .app-ic { width: 58px; height: 58px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+    .app-lbl { font-size: 12px; font-weight: 700; color: #fff; text-align: center; }
+    .app-hdr { height: 44px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+    #toast { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); background: #263238; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 700; display: none; z-index: 50; }
+  </style>
+</head>
+<body>
+<div id="os">
+  <div id="status"><span id="st-time">18:55</span><span id="st-right">5G/LTE  100%</span></div>
+  <div id="screen">
+    <div id="v-boot" class="view active" style="background:#000;align-items:center;justify-content:center;gap:8px;">
+      <div style="font-size:52px;color:#00E5FF;">◈</div>
+      <div style="font-size:24px;font-weight:800;">unionOS</div>
+      <div style="font-size:12px;color:#00ACC1;font-weight:700;">Mobile Web Edition</div>
+    </div>
+    <div id="v-lock" class="view" style="align-items:center;justify-content:space-between;padding:70px 20px 50px;" onclick="unlockOS()">
+      <div style="text-align:center;">
+        <div id="lk-time" style="font-size:54px;font-weight:800;">18:55</div>
+        <div id="lk-date" style="font-size:15px;color:#E0F2F1;margin-top:4px;">Thursday, December 24</div>
+      </div>
+      <div style="font-size:13px;font-weight:700;background:rgba(0,0,0,0.28);padding:10px 20px;border-radius:8px;">Tap Anywhere to Unlock</div>
+    </div>
+    <div id="v-home" class="view">
+      <div class="card" style="margin-top:12px;">
+        <div id="hm-date" style="font-size:14px;font-weight:800;">Thursday, December 24</div>
+        <div style="font-size:11px;color:#757575;margin-top:2px;">unionOS PWA • Flat Touch Edition</div>
+      </div>
+      <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;" onclick="openApp('Browser')">
+        <span style="color:#4285F4;font-weight:900;">G</span>
+        <span style="color:#757575;font-size:13px;">Search or open web links...</span>
+      </div>
+      <div id="home-grid" class="grid" style="flex:1;"></div>
+      <div id="drawer-btn" onclick="openDrawer()" style="display:none;margin:0 auto 12px;width:44px;height:30px;background:rgba(0,0,0,0.32);border-radius:8px;align-items:center;justify-content:center;font-weight:900;font-size:16px;cursor:pointer;">^</div>
+    </div>
+    <div id="v-drawer" class="view" style="background:#111827;">
+      <div style="padding:12px 14px;display:flex;gap:8px;align-items:center;background:#0F172A;">
+        <input id="drw-q" oninput="renderDrawerGrid()" placeholder="Search all apps..." style="flex:1;padding:8px 12px;border-radius:8px;border:none;font-size:13px;background:#1E293B;color:#fff;outline:none;" />
+        <button onclick="goHome()" style="background:#334155;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;">X</button>
+      </div>
+      <div id="drawer-grid" class="grid"></div>
+    </div>
+    <div id="v-recents" class="view" style="background:#1C2833;">
+      <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-weight:800;font-size:16px;">Recents</span>
+        <button onclick="clearRecents()" style="background:#EF5350;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:700;font-size:12px;">CLEAR ALL</button>
+      </div>
+      <div id="recents-list" style="padding:0 14px;"></div>
+    </div>
+    <div id="v-app" class="view" style="background:#FAFAFA;color:#212121;"></div>
+  </div>
+  <div id="nav">
+    <button onclick="goBack()">◁</button>
+    <button onclick="goHome()">○</button>
+    <button onclick="showRecents()">□</button>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const WALLPAPERS = {
+  "Material Teal": ["#00796B", "#004D40"],
+  "Material Indigo": ["#283593", "#1A237E"],
+  "Midnight Slate": ["#0F172A", "#020617"],
+  "Crimson Dusk": ["#AD1457", "#880E4F"],
+  "Obsidian Amoled": ["#09090B", "#000000"]
+};
+let state = JSON.parse(localStorage.getItem("unionos_pwa") || "{}");
+state.wp = state.wp || "Material Teal";
+state.use24 = !!state.use24;
+state.drawerBtn = state.drawerBtn !== undefined ? !!state.drawerBtn : true;
+state.notes = state.notes || "Welcome to unionOS PWA on iPhone!\nTap Save to store notes offline.";
+state.customApps = state.customApps || [];
+let locked = true, activeApp = null, inDrawer = false, recents = [], swTimer = null, swElapsed = 0, swStart = 0;
+function saveState() { localStorage.setItem("unionos_pwa", JSON.stringify(state)); }
+function toast(m) { const t = document.getElementById("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._id); t._id = setTimeout(() => t.style.display = "none", 2000); }
+function setColors(bg, st) {
+  document.getElementById("os").style.background = bg;
+  document.getElementById("status").style.background = st;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", st);
+}
+function showView(id) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function updateClock() {
+  const now = new Date();
+  const h = now.getHours(), m = String(now.getMinutes()).padStart(2, "0");
+  const t24 = `${String(h).padStart(2, "0")}:${m}`;
+  const t12 = `${((h + 11) % 12) + 1}:${m} ${h >= 12 ? "PM" : "AM"}`;
+  const big12 = `${((h + 11) % 12) + 1}:${m}`;
+  const dStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  document.getElementById("st-time").textContent = state.use24 ? t24 : t12;
+  document.getElementById("lk-time").textContent = state.use24 ? t24 : big12;
+  document.getElementById("lk-date").textContent = dStr;
+  document.getElementById("hm-date").textContent = dStr;
+}
+setInterval(updateClock, 1000); updateClock();
+function unlockOS() { locked = false; goHome(); }
+function goBack() { if (!locked && (activeApp || inDrawer)) goHome(); }
+function goHome() {
+  if (locked) return;
+  activeApp = null; inDrawer = false;
+  const [bg, st] = WALLPAPERS[state.wp] || WALLPAPERS["Material Teal"];
+  setColors(bg, st); showView("v-home"); renderHomeGrid();
+  document.getElementById("drawer-btn").style.display = state.drawerBtn ? "flex" : "none";
+}
+function openDrawer() {
+  if (locked) return;
+  activeApp = null; inDrawer = true;
+  setColors("#111827", "#0F172A"); showView("v-drawer");
+  document.getElementById("drw-q").value = ""; renderDrawerGrid();
+}
+const CORE_APPS = [
+  { name: "Browser", icon: "🌐", color: "#0288D1", status: "#01579B" },
+  { name: "Union Store", icon: "🏪", color: "#00897B", status: "#004D40" },
+  { name: "Installer", icon: "📦", color: "#E65100", status: "#BF360C" },
+  { name: "Notes", icon: "📝", color: "#F9A825", status: "#F57F17" },
+  { name: "Calculator", icon: "🧮", color: "#009688", status: "#00796B" },
+  { name: "Stopwatch", icon: "⏱️", color: "#00ACC1", status: "#00838F" },
+  { name: "Paint", icon: "🎨", color: "#EC407A", status: "#C2185B" },
+  { name: "Converter", icon: "📏", color: "#5C6BC0", status: "#3949AB" },
+  { name: "Settings", icon: "⚙️", color: "#455A64", status: "#37474F" },
+  { name: "About", icon: "📱", color: "#00897B", status: "#004D40" }
+];
+function allApps() { return [...CORE_APPS, ...state.customApps]; }
+function renderHomeGrid() {
+  const g = document.getElementById("home-grid"); g.innerHTML = "";
+  const list = state.drawerBtn ? allApps().slice(0, 6) : allApps();
+  list.forEach(a => {
+    const cell = document.createElement("div"); cell.className = "app-cell";
+    cell.innerHTML = `<div class="app-ic" style="background:${a.color}">${a.icon}</div><div class="app-lbl">${a.name}</div>`;
+    cell.onclick = () => openApp(a.name); g.appendChild(cell);
+  });
+}
+function renderDrawerGrid() {
+  const g = document.getElementById("drawer-grid"); g.innerHTML = "";
+  const q = (document.getElementById("drw-q").value || "").toLowerCase();
+  allApps().filter(a => a.name.toLowerCase().includes(q)).forEach(a => {
+    const cell = document.createElement("div"); cell.className = "app-cell";
+    cell.innerHTML = `<div class="app-ic" style="background:${a.color}">${a.icon}</div><div class="app-lbl">${a.name}</div>`;
+    cell.onclick = () => openApp(a.name); g.appendChild(cell);
+  });
+}
+function showRecents() {
+  if (locked) return;
+  activeApp = null; inDrawer = false; setColors("#1C2833", "#17202A"); showView("v-recents");
+  const list = document.getElementById("recents-list"); list.innerHTML = "";
+  if (!recents.length) { list.innerHTML = `<div style="text-align:center;color:#94A3B8;margin-top:80px;">No active apps</div>`; return; }
+  recents.forEach(name => {
+    const app = allApps().find(x => x.name === name); if (!app) return;
+    const row = document.createElement("div");
+    row.style.cssText = `background:${app.color};padding:12px 14px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-weight:700;`;
+    row.innerHTML = `<span>${app.name}</span><button onclick="openApp('${app.name}')" style="background:#fff;color:#111;border:none;padding:6px 12px;border-radius:6px;font-weight:700;">OPEN</button>`;
+    list.appendChild(row);
+  });
+}
+function clearRecents() { recents = []; toast("Cleared Recents"); showRecents(); }
+function openApp(name) {
+  if (locked) return;
+  const app = allApps().find(x => x.name === name); if (!app) return;
+  activeApp = name; inDrawer = false; if (!recents.includes(name)) recents.unshift(name);
+  setColors("#FAFAFA", app.status || app.color); showView("v-app");
+  const box = document.getElementById("v-app");
+  const uninst = (app.code || app.builtin) ? `<button onclick="uninstallPkg('${app.name}')" style="background:#EF5350;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-weight:700;margin-right:6px;">DEL</button>` : "";
+  box.innerHTML = `<div class="app-hdr" style="background:${app.color};color:#fff;"><span>${app.name}</span><div>${uninst}<button onclick="goHome()" style="background:rgba(0,0,0,0.25);color:#fff;border:none;padding:5px 10px;border-radius:6px;font-weight:700;">X</button></div></div><div id="app-body" style="flex:1;display:flex;flex-direction:column;overflow-y:auto;"></div>`;
+  const body = document.getElementById("app-body");
+  if (app.builtin === "Help") return buildHelp(body);
+  if (app.code) return runJsApp(body, app.code);
+  const map = { Browser: buildBrowser, "Union Store": buildStore, Installer: buildInstaller, Notes: buildNotes, Calculator: buildCalc, Stopwatch: buildStopwatch, Paint: buildPaint, Converter: buildConverter, Settings: buildSettings, About: buildAbout };
+  if (map[name]) map[name](body);
+}
+function uninstallPkg(name) { state.customApps = state.customApps.filter(x => x.name !== name); recents = recents.filter(x => x !== name); saveState(); toast("Uninstalled " + name); goHome(); }
+function buildInstaller(body) {
+  body.innerHTML = `<div style="padding:14px;display:flex;flex-direction:column;gap:10px;"><div style="font-weight:800;font-size:14px;">Install .JS / .UAX Package</div><input type="file" id="pkg-file" accept=".js,.uax,.txt" style="font-size:13px;" /><textarea id="pkg-code" rows="8" placeholder="# @name: MyApp&#10;# @icon: ⚡&#10;# @color: #F59E0B&#10;# @lang: js&#10;&#10;ui.bg('#0F172A');&#10;ui.label('Hello unionOS!');" style="padding:10px;border-radius:8px;border:1px solid #CFD8DC;font-family:monospace;font-size:12px;"></textarea><button onclick="installPkgCode()" style="background:#00897B;color:#fff;border:none;padding:12px;border-radius:8px;font-weight:800;">INSTALL PACKAGE</button></div>`;
+  document.getElementById("pkg-file").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(t => document.getElementById("pkg-code").value = t); };
+}
+function installPkgCode() {
+  const code = document.getElementById("pkg-code").value.trim(); if (!code) return toast("Select or paste a .js/.uax package");
+  const getM = (k, d) => { const m = code.match(new RegExp(`^[#/\\s]*@${k}:\\s*(.+)$`, "m")); return m ? m[1].trim() : d; };
+  const pkg = { name: getM("name", "JSApp").slice(0, 14), icon: getM("icon", "📦").slice(0, 2), color: getM("color", "#5E35B1"), code };
+  state.customApps = state.customApps.filter(x => x.name !== pkg.name); state.customApps.push(pkg); saveState(); toast("Installed " + pkg.name); goHome();
+}
+const STORE_CATALOG = [
+  { name: "Help", icon: "📘", color: "#0277BD", desc: "JS syntax guide & Python .uax notice", builtin: "Help" },
+  { name: "2048", icon: "🎮", color: "#F57C00", desc: "Classic sliding tile puzzle", code: "ui.bg('#0F172A');\nui.iframe('https://2048game.com');" },
+  { name: "DuckDuckGo", icon: "🦆", color: "#DE5833", desc: "Fast private web search", code: "ui.bg('#FFFFFF');\nui.iframe('https://duckduckgo.com');" },
+  { name: "Wikipedia", icon: "📚", color: "#37474F", desc: "Free mobile encyclopedia", code: "ui.bg('#FFFFFF');\nui.iframe('https://wikipedia.org');" },
+  { name: "QuickTip JS", icon: "💡", color: "#0288D1", desc: "Sample native JS mini-app", code: "ui.bg('#0F172A');\nui.label('Welcome to unionOS PWA!');\nui.button('Tap Me', 'Pure JS running offline!');" }
+];
+function buildStore(body) {
+  body.innerHTML = `<div style="padding:10px;" id="st-list"></div>`;
+  const list = document.getElementById("st-list");
+  STORE_CATALOG.forEach(item => {
+    const installed = state.customApps.some(x => x.name === item.name);
+    const c = document.createElement("div"); c.className = "card"; c.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+    c.innerHTML = `<div><div style="font-weight:800;font-size:14px;">${item.name}</div><div style="font-size:12px;color:#616161;">${item.desc}</div></div>`;
+    const btn = document.createElement("button"); btn.textContent = installed ? "OPEN" : "GET";
+    btn.style.cssText = `background:${installed ? "#455A64" : "#00897B"};color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;`;
+    btn.onclick = () => { if (!installed) { state.customApps.push({ name: item.name, icon: item.icon, color: item.color, code: item.code || "", builtin: item.builtin || "" }); saveState(); toast("Installed " + item.name); buildStore(body); } else openApp(item.name); };
+    c.appendChild(btn); list.appendChild(c);
+  });
+}
+function buildHelp(body) {
+  const ex = `# @name: GreeterJS\n# @icon: 👋\n# @color: #0288D1\n# @lang: js\n\nui.bg("#0F172A");\nui.label("Hello unionOS!");\nui.input("Enter your name...");\nui.button("Greet", "Hi, {input}!");\n// Optional web embed:\n// ui.iframe("https://2048game.com");`;
+  body.innerHTML = `<div style="padding:10px;"><div class="card" style="border-left:4px solid #EF5350;"><div style="font-weight:800;color:#C62828;font-size:14px;">Important: Python (.uax) Not Supported</div><p style="font-size:13px;line-height:1.45;margin-top:4px;">UAX apps built with <b>Python Tkinter</b> will <b>NOT</b> work in unionOS PWA. Only cross-platform <b>JavaScript (# @lang: js)</b> packages run on web & iOS.</p></div><div class="card"><div style="font-weight:800;color:#0277BD;font-size:14px;">unionOS JS Syntax Commands</div><div style="font-size:12px;line-height:1.6;margin-top:6px;font-family:monospace;"><b>ui.bg("#0F172A");</b> — Set background color<br/><b>ui.label("Text");</b> — Display text label<br/><b>ui.input("Hint");</b> — Add text input field<br/><b>ui.button("Btn", "Hi {input}");</b> — Button + toast<br/><b>ui.iframe("https://...");</b> — Embed web app</div></div><div class="card"><div style="font-weight:800;font-size:14px;margin-bottom:6px;">Complete JS Example</div><pre id="hlp-ex" style="background:#0F172A;color:#A5F3FC;padding:10px;border-radius:8px;font-size:11px;overflow-x:auto;user-select:text;">${ex}</pre><button onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('hlp-ex').textContent);toast('Copied example!')" style="margin-top:8px;background:#00897B;color:#fff;border:none;padding:8px 14px;border-radius:6px;font-weight:700;font-size:12px;">COPY EXAMPLE</button></div></div>`;
+}
+function runJsApp(body, code) {
+  const hasFrame = /ui\.iframe\(/.test(code);
+  body.style.cssText += hasFrame ? "padding:0;overflow:hidden;" : "align-items:center;justify-content:center;gap:12px;padding:16px;";
+  let lastInp = null;
+  code.split(/\r?\n/).forEach(raw => {
+    const s = raw.trim(); if (!s || s.startsWith("#") || s.startsWith("//")) return;
+    let m;
+    if ((m = s.match(/^ui\.bg\(["']([^"']+)["']\);?$/))) body.style.background = m[1];
+    else if ((m = s.match(/^ui\.label\(["']([^"']+)["']\);?$/))) { const d = document.createElement("div"); d.textContent = m[1]; d.style.cssText = "color:#fff;font-size:18px;font-weight:800;text-align:center;"; body.appendChild(d); }
+    else if ((m = s.match(/^ui\.input\(["']([^"']*)["']\);?$/))) { const inp = document.createElement("input"); inp.placeholder = m[1]; inp.style.cssText = "padding:10px 14px;border-radius:8px;border:none;font-size:14px;width:85%;max-width:320px;"; body.appendChild(inp); lastInp = inp; }
+    else if ((m = s.match(/^ui\.button\(["']([^"']+)["'],\s*["']([^"']+)["']\);?$/))) { const msg = m[2], ref = lastInp; const b = document.createElement("button"); b.textContent = m[1]; b.style.cssText = "background:#00897B;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;font-size:14px;"; b.onclick = () => toast(msg.replace("{input}", ref ? ref.value : "")); body.appendChild(b); }
+    else if ((m = s.match(/^ui\.iframe\(["']([^"']+)["']\);?$/))) { const fr = document.createElement("iframe"); fr.src = m[1]; fr.setAttribute("allow", "fullscreen; autoplay; clipboard-write"); fr.style.cssText = "width:100%;height:100%;flex:1;border:none;background:#fff;"; body.appendChild(fr); }
+  });
+}
+function buildBrowser(body) {
+  body.innerHTML = `<div style="display:flex;gap:6px;padding:8px;background:#E0F2F1;"><input id="url-in" value="https://wikipedia.org" style="flex:1;padding:8px;border:1px solid #B2DFDB;border-radius:6px;font-size:13px;" /><button onclick="loadWeb()" style="background:#00897B;color:#fff;border:none;padding:0 12px;border-radius:6px;font-weight:700;">GO</button><button onclick="window.open(document.getElementById('url-in').value,'_blank')" style="background:#0288D1;color:#fff;border:none;padding:0 10px;border-radius:6px;font-weight:700;">TAB</button></div><iframe id="web-fr" src="https://wikipedia.org" style="flex:1;border:none;width:100%;"></iframe>`;
+}
+function loadWeb() {
+  let u = document.getElementById("url-in").value.trim();
+  if (!u.startsWith("http")) u = "https://" + u;
+  document.getElementById("web-fr").src = u;
+}
+function buildNotes(body) {
+  body.innerHTML = `<textarea id="note-ta" style="flex:1;border:none;padding:14px;font-size:15px;background:#FFF9C4;color:#212121;resize:none;outline:none;">${state.notes}</textarea><button onclick="state.notes=document.getElementById('note-ta').value;saveState();toast('Note saved')" style="background:#F9A825;color:#111;border:none;padding:14px;font-weight:800;font-size:14px;">SAVE NOTE</button>`;
+}
+function buildCalc(body) {
+  body.innerHTML = `<input id="calc-disp" readonly style="margin:12px;padding:14px;font-size:26px;text-align:right;border:1px solid #CFD8DC;border-radius:8px;background:#fff;" /><div id="calc-pad" style="flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 12px 12px;"></div>`;
+  const pad = document.getElementById("calc-pad"), disp = document.getElementById("calc-disp");
+  ["7","8","9","/","4","5","6","*","1","2","3","-","C","0","=","+"].forEach(k => {
+    const b = document.createElement("button");
+    b.textContent = k;
+    b.style.cssText = `background:${"/*-+=".includes(k) ? "#009688" : "#455A64"};color:#fff;border:none;border-radius:8px;font-size:20px;font-weight:700;`;
+    b.onclick = () => {
+      if (k === "C") disp.value = "";
+      else if (k === "=") { try { const v = Function("return (" + disp.value + ")")(); disp.value = Number.isFinite(v) ? String(v) : "Error"; } catch { disp.value = "Error"; } }
+      else disp.value += k;
+    };
+    pad.appendChild(b);
+  });
+}
+function buildStopwatch(body) {
+  body.innerHTML = `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;"><div id="sw-lbl" style="font-size:44px;font-weight:800;font-family:monospace;">00:00.00</div><div style="display:flex;gap:10px;"><button onclick="swStartFn()" style="background:#00897B;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;">START</button><button onclick="swStopFn()" style="background:#EF5350;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;">STOP</button><button onclick="swResetFn()" style="background:#455A64;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;">RESET</button></div></div>`;
+}
+function swStartFn() { if (swTimer) return; swStart = performance.now() - swElapsed; swTimer = setInterval(() => { swElapsed = performance.now() - swStart; const s = swElapsed / 1000, lbl = document.getElementById("sw-lbl"); if (lbl) lbl.textContent = `${String(Math.floor(s/60)).padStart(2,"0")}:${String(Math.floor(s%60)).padStart(2,"0")}.${String(Math.floor((s*100)%100)).padStart(2,"0")}`; }, 30); }
+function swStopFn() { clearInterval(swTimer); swTimer = null; }
+function swResetFn() { swStopFn(); swElapsed = 0; const lbl = document.getElementById("sw-lbl"); if (lbl) lbl.textContent = "00:00.00"; }
+function buildPaint(body) {
+  body.innerHTML = `<canvas id="pt-cv" style="flex:1;background:#fff;touch-action:none;"></canvas><button onclick="clearPt()" style="background:#EC407A;color:#fff;border:none;padding:12px;font-weight:800;">CLEAR CANVAS</button>`;
+  const cv = document.getElementById("pt-cv");
+  setTimeout(() => { cv.width = cv.offsetWidth; cv.height = cv.offsetHeight; }, 20);
+  const ctx = cv.getContext("2d"); let drawing = false;
+  const pos = e => { const r = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return [t.clientX - r.left, t.clientY - r.top]; };
+  cv.onpointerdown = e => { drawing = true; const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); };
+  cv.onpointermove = e => { if (!drawing) return; const [x, y] = pos(e); ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.strokeStyle = "#E91E63"; ctx.lineTo(x, y); ctx.stroke(); };
+  cv.onpointerup = () => drawing = false;
+}
+function buildCalc(body) {
+  body.innerHTML = `<input id="calc-disp" readonly style="margin:12px;padding:14px;font-size:26px;text-align:right;border:1px solid #CFD8DC;border-radius:8px;background:#fff;" /><div id="calc-pad" style="flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 12px 12px;"></div>`;
+  const pad = document.getElementById("calc-pad"), disp = document.getElementById("calc-disp");
+  ["7","8","9","/","4","5","6","*","1","2","3","-","C","0","=","+"].forEach(k => {
+    const b = document.createElement("button");
+    b.textContent = k;
+    b.style.cssText = `background:${"/*-+=".includes(k) ? "#009688" : "#455A64"};color:#fff;border:none;border-radius:8px;font-size:20px;font-weight:700;`;
+    b.onclick = () => {
+      if (k === "C") disp.value = "";
+      else if (k === "=") { try { const v = Function("return (" + disp.value + ")")(); disp.value = Number.isFinite(v) ? String(v) : "Error"; } catch { disp.value = "Error"; } }
+      else disp.value += k;
+    };
+    pad.appendChild(b);
+  });
+}
+function buildStopwatch(body) {
+  body.innerHTML = `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;"><div id="sw-lbl" style="font-size:44px;font-weight:800;font-family:monospace;">00:00.00</div><div style="display:flex;gap:10px;"><button onclick="swStartFn()" style="background:#00897B;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;">START</button><button onclick="swStopFn()" style="background:#EF5350;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;">STOP</button><button onclick="swResetFn()" style="background:#455A64;color:#fff;border:none;padding:12px 20px;border-radius:8px;font-weight:700;">RESET</button></div></div>`;
+}
+function swStartFn() { if (swTimer) return; swStart = performance.now() - swElapsed; swTimer = setInterval(() => { swElapsed = performance.now() - swStart; const s = swElapsed / 1000, lbl = document.getElementById("sw-lbl"); if (lbl) lbl.textContent = `${String(Math.floor(s/60)).padStart(2,"0")}:${String(Math.floor(s%60)).padStart(2,"0")}.${String(Math.floor((s*100)%100)).padStart(2,"0")}`; }, 30); }
+function swStopFn() { clearInterval(swTimer); swTimer = null; }
+function swResetFn() { swStopFn(); swElapsed = 0; const lbl = document.getElementById("sw-lbl"); if (lbl) lbl.textContent = "00:00.00"; }
+function buildPaint(body) {
+  body.innerHTML = `<canvas id="pt-cv" style="flex:1;background:#fff;touch-action:none;"></canvas><button onclick="clearPt()" style="background:#EC407A;color:#fff;border:none;padding:12px;font-weight:800;">CLEAR CANVAS</button>`;
+  const cv = document.getElementById("pt-cv");
+  setTimeout(() => { cv.width = cv.offsetWidth; cv.height = cv.offsetHeight; }, 20);
+  const ctx = cv.getContext("2d"); let drawing = false;
+  const pos = e => { const r = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return [t.clientX - r.left, t.clientY - r.top]; };
+  cv.onpointerdown = e => { drawing = true; const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); };
+  cv.onpointermove = e => { if (!drawing) return; const [x, y] = pos(e); ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.strokeStyle = "#E91E63"; ctx.lineTo(x, y); ctx.stroke(); };
+  cv.onpointerup = () => drawing = false;
+}
+function clearPt() { const cv = document.getElementById("pt-cv"); if (cv) cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); }
+function buildConverter(body) {
+  body.innerHTML = `<div style="padding:24px;display:flex;flex-direction:column;gap:14px;align-items:center;"><h3>KM to Miles</h3><input id="km-in" type="number" placeholder="Enter km" style="padding:10px;font-size:16px;border-radius:8px;border:1px solid #B0BEC5;text-align:center;" /><div id="mi-out" style="font-size:24px;font-weight:800;color:#00897B;">0.00 mi</div><button onclick="document.getElementById('mi-out').textContent=((parseFloat(document.getElementById('km-in').value)||0)*0.621371).toFixed(2)+' mi'" style="background:#5C6BC0;color:#fff;border:none;padding:10px 22px;border-radius:8px;font-weight:700;">CONVERT</button></div>`;
+}
+function buildSettings(body) {
+  body.innerHTML = `<div style="padding:10px;"><div class="card" onclick="state.use24=!state.use24;saveState();updateClock();buildSettings(document.getElementById('app-body'))" style="cursor:pointer;font-weight:700;">24-Hour Clock: ${state.use24 ? "ON" : "OFF"}</div><div class="card" onclick="state.drawerBtn=!state.drawerBtn;saveState();buildSettings(document.getElementById('app-body'))" style="cursor:pointer;font-weight:700;">App Drawer (^ Button): ${state.drawerBtn ? "ON" : "OFF"}</div><div style="padding:10px 14px;font-weight:800;color:#546E7A;">Wallpapers</div><div id="wp-list"></div></div>`;
+  const list = document.getElementById("wp-list");
+  Object.keys(WALLPAPERS).forEach(w => {
+    const d = document.createElement("div"); d.className = "card"; d.style.cssText = "cursor:pointer;font-weight:700;";
+    d.textContent = w; d.onclick = () => { state.wp = w; saveState(); toast("Wallpaper: " + w); };
+    list.appendChild(d);
+  });
+}
+function buildAbout(body) {
+  body.innerHTML = `<div style="padding:14px;"><div class="card"><div style="font-size:18px;font-weight:800;color:#00897B;">◈ unionOS PWA</div><div style="font-size:12px;color:#616161;margin-top:4px;">Standalone Mobile Web Edition</div><p style="font-size:13px;line-height:1.5;margin-top:10px;">This standalone edition sits outside the main <b>unionOS</b> release track and will not receive updates. Its sole purpose is to let anyone on iOS or mobile enjoy the look and freedom of Android right from their browser.</p></div><div class="card" style="font-size:12px;color:#455A64;"><b>Tip for iPhone:</b> Tap Safari's <b>Share</b> button and choose <b>Add to Home Screen</b> for a full-screen experience.</div></div>`;
+}
+setTimeout(() => { const [bg, st] = WALLPAPERS[state.wp] || WALLPAPERS["Material Teal"]; setColors(bg, st); showView("v-lock"); }, 1100);
+</script>
+</body>
+</html>
